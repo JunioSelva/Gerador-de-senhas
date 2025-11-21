@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Gerador de Senhas — Mapa do Maroto</title>
+
+<style>
+/* --------------------------------------------- */
+/* ESTILOS GERAIS */
+/* --------------------------------------------- */
+:root{
+  --paper:#f2e8d6;
+  --ink:#3b2f2f;
+  --accent:#7b4f2b;
+  --btn:#6b5136;
+  --glow-color: rgba(255,215,80,0.95);
+}
+
+*{box-sizing:border-box}
+
+body{
+  margin:0;
+  font-family:Arial, Helvetica, sans-serif;
+  background:linear-gradient(180deg,#cbb892 0%, #d9c7a1 50%, #c8b089 100%);
+  color:var(--ink);
+  display:flex;
+  min-height:100vh;
+  align-items:center;
+  justify-content:center;
+  padding:18px;
+}
+
+/* CARD LAYOUT */
+.card{
+  width:100%;
+  max-width:920px;
+  background:var(--paper);
+  border-radius:12px;
+  box-shadow:0 8px 30px rgba(0,0,0,0.2);
+  padding:18px;
+  display:grid;
+  grid-template-columns: 1fr 460px;
+  gap:16px;
+}
+
+h1{margin:0 0 8px;font-size:20px}
+
+.col-left{padding:6px}
+
+label{display:block;font-size:13px;margin:8px 0 4px}
+
+select,input[type=number]{
+  width:100%;
+  padding:8px;
+  border-radius:6px;
+  border:1px solid rgba(0,0,0,0.12)
+}
+
+.controls{
+  display:flex;
+  gap:8px;
+  margin-top:10px;
+  flex-wrap:wrap
+}
+
+button{
+  background:var(--btn);
+  color:#fff;
+  border:0;
+  padding:10px 14px;
+  border-radius:8px;
+  font-weight:700;
+  cursor:pointer;
+}
+
+/* RESULTADO */
+.result{
+  margin-top:12px;
+  padding:12px;
+  border-radius:8px;
+  background:#fff6e8;
+  border:1px dashed rgba(0,0,0,0.06);
+  word-break:break-word;
+  min-height:48px;
+  display:flex;
+  align-items:center;
+  transition:0.2s ease-out;
+}
+
+/* INSTRUÇÕES */
+.small{font-size:13px;color:#5b4b42}
+.instructions{font-size:13px;margin-top:8px;color:#5b4b42}
+
+/* --------------------------------------------- */
+/* GLOW / FLASH MÁGICO Ao GERAR SENHA */
+/* --------------------------------------------- */
+
+@keyframes lumosMaxima {
+  0% {
+    box-shadow:0 0 0px rgba(255,255,200,0);
+    background:#fff6e8;
+    opacity:0.3;
+    transform:scale(0.98);
+  }
+  20% {
+    box-shadow:0 0 60px 25px rgba(255,230,120,0.7);
+    background:#fff;
+    opacity:1;
+    transform:scale(1.03);
+  }
+  60% {
+    box-shadow:0 0 40px 10px rgba(255,210,90,0.5);
+    transform:scale(1.01);
+  }
+  100% {
+    box-shadow:0 0 0px rgba(255,255,200,0);
+    background:#fff6e8;
+    transform:scale(1);
+  }
+}
+
+.result.lumos{
+  animation: lumosMaxima 1.6s ease-out;
+}
+
+/* --------------------------------------------- */
+/* MAPA DO MAROTO */
+/* --------------------------------------------- */
+
+.map-wrap{
+  background:linear-gradient(180deg, rgba(0,0,0,0.03), rgba(0,0,0,0.02));
+  border-radius:10px;padding:10px;
+  display:flex;flex-direction:column;align-items:center;
+}
+
+.map{
+  width:100%; max-width:420px; height:460px; border-radius:6px;
+  background:
+    radial-gradient(circle at 10% 20%, rgba(255,255,255,0.06), transparent 8%),
+    linear-gradient(180deg, #f3e8cf 0%, #ecd9b4 100%);
+  box-shadow: inset 0 0 40px rgba(0,0,0,0.06);
+  position:relative;
+  overflow:hidden;
+  border: 3px solid rgba(123,79,43,0.12);
+}
+
+.landmark{
+  position:absolute;
+  font-size:12px;
+  color:var(--accent);
+  font-weight:700;
+  text-shadow:0 1px 0 #fff4;
+}
+
+.landmark.hut{left:18%;top:20%}
+.landmark.dock{left:70%;top:30%}
+.landmark.forest{left:55%;top:68%}
+.landmark.tower{left:30%;top:62%}
+
+svg.path{position:absolute;left:0;top:0;width:100%;height:100%}
+
+/* PEGADAS */
+.marker{
+  width:44px;
+  height:44px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:30px;
+  position:absolute;
+  transform:translate(-22px,-22px);
+  background:transparent;
+  border:0;
+  opacity:0.85;
+  pointer-events:none;
+  transition:transform 160ms ease-out;
+}
+
+/* BOTÃO DE SOM */
+#soundBtn{
+  background:#fff;
+  color:#333;
+  border:1px solid #aaa;
+  border-radius:50%;
+  width:40px;height:40px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;
+  font-size:18px;
+  position:absolute;
+  bottom:12px;
+  right:12px;
+  z-index:5;
+  box-shadow:0 3px 6px rgba(0,0,0,0.2);
+}
+
+/* MODO */
+.mode-buttons{
+  display:flex;
+  gap:8px;
+  margin-top:6px
+}
+.mode-buttons button{
+  background:#fff;
+  padding:8px 10px;
+  color:var(--ink);
+  border:1px solid rgba(0,0,0,0.08)
+}
+.mode-buttons button.active{
+  background:var(--accent);
+  color:#fff;
+  border-color:var(--accent)
+}
+
+/* RODAPÉ */
+footer{
+  grid-column:1/-1;
+  margin-top:10px;
+  text-align:center;
+  font-size:12px;
+  color:#5b4b42
+}
+
+@media(max-width:980px){
+  .card{grid-template-columns:1fr; padding:12px}
+  .map{height:320px;max-width:100%}
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="card">
+
+<!-- --------------------------------------------- -->
+<!-- COLUNA ESQUERDA -->
+<!-- --------------------------------------------- -->
+<div class="col-left">
+
+<h1>Gerador de Senhas — Mapa do Maroto</h1>
+<div class="small">Escolha o modo, tamanho e gere senhas divertidas ou seguras.</div>
+
+<label>Modo</label>
+<div class="mode-buttons">
+  <button data-mode="normal" class="active">Normal</button>
+  <button data-mode="hp">Harry Potter</button>
+  <button data-mode="hybrid">Híbrido</button>
+</div>
+
+<label for="length">Tamanho (Normal/Híbrido)</label>
+<input id="length" type="number" min="6" max="32" value="12" />
+
+<label for="quantity">Quantidade</label>
+<select id="quantity">
+  <option value="1">1 senha</option>
+  <option value="3">3 senhas</option>
+  <option value="5">5 senhas</option>
+</select>
+
+<div class="controls">
+  <button id="generate">Gerar</button>
+  <button id="copy">Copiar</button>
+  <button id="randomizeWords">Atualizar Palavras</button>
+</div>
+
+<div class="result" id="result">—Nenhuma senha gerada—</div>
+
+</div>
+
+
+<!-- --------------------------------------------- -->
+<!-- MAPA -->
+<!-- --------------------------------------------- -->
+
+<div class="map-wrap">
+  <div class="map" id="map">
+
+    <div class="landmark hut">Casa</div>
+    <div class="landmark dock">Doca</div>
+    <div class="landmark forest">Floresta</div>
+    <div class="landmark tower">Torre</div>
+
+    <svg class="path" viewBox="0 0 100 100">
+      <path id="route"
+        d="M10,20 C22,18 35,30 40,40 C45,50 60,55 72,47 
+           C82,40 85,55 78,68 C70,82 55,76 45,72 
+           C35,68 25,78 15,82"
+        stroke="#6b5136" stroke-width="0.8"
+        fill="none" stroke-linecap="round"
+        stroke-dasharray="0.8 1.6"></path>
+    </svg>
+
+    <div id="marker" class="marker">👣</div>
+
+    <!-- BOTÃO DE SOM -->
+    <button id="soundBtn">🔊</button>
+  </div>
+</div>
+
+<footer>Desenvolvido por Adeir</footer>
+
+</div>
+
+
+<!-- --------------------------------------------- -->
+<!-- ÁUDIO -->
+<!-- --------------------------------------------- -->
+<audio id="bgm" src="hedwig.mp3" autoplay loop></audio>
+
+
+<!-- --------------------------------------------- -->
+<!-- JAVASCRIPT -->
+<!-- --------------------------------------------- -->
+
+<script>
+/* LISTAS HP */
+const hp_names = ["Harry","Hermione","Rony","Dumbledore","Snape","Draco","Luna","Neville","Sirius","Hagrid","Dobby","Bellatrix","Voldemort"];
+const hp_objects = ["varinha","vassoura","chapeu","capa","meia","caldeirao","poção","espelho","relic","mapa","anel","bicho"];
+const hp_verbs = ["lumos","nox","expelliarmus","accio","sectumsempra","protego","alohomora","expecto","reparo"];
+const hp_places = ["Hogwarts","Salgueiro Lutador","BecoDiagon","Hogsmeade","GrandeSalão","FlorestaProibida","TorreAstronomia"];
+
+function rand(a){return a[Math.floor(Math.random()*a.length)]}
+function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min}
+
+/* ELEMENTOS */
+const result = document.getElementById("result");
+const generateBtn = document.getElementById("generate");
+const copyBtn = document.getElementById("copy");
+const quantity = document.getElementById("quantity");
+const lengthInput = document.getElementById("length");
+
+let mode = "normal";
+
+/* BOTÕES DE MODO */
+document.querySelectorAll(".mode-buttons button").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+    document.querySelectorAll(".mode-buttons button").forEach(x=>x.classList.remove("active"));
+    btn.classList.add("active");
+    mode = btn.dataset.mode;
+    setMarkerMode(mode);
+  });
+});
+
+/* --------------------------------------------- */
+/* ANIMAÇÃO DO MARCADOR (PEGADAS) */
+/* --------------------------------------------- */
+const marker = document.getElementById("marker");
+const path = document.getElementById("route");
+let animId = null;
+let t = 0;
+let speed = 0.002;
+
+function moveMarker(){
+  const len = path.getTotalLength();
+  t += speed;
+  if(t>1) t=0;
+
+  const pt = path.getPointAtLength(t*len);
+  marker.style.left = pt.x + "%";
+  marker.style.top = pt.y + "%";
+
+  /* mini animação de passo */
+  marker.style.transform = `translate(-22px,-22px) scale(${1 + 0.05*Math.sin(t*50)})`;
+
+  animId = requestAnimationFrame(moveMarker);
+}
+
+function startMarker(){
+  if(!animId){ t=0; animId=requestAnimationFrame(moveMarker); }
+}
+
+function stopMarker(){
+  if(animId){
+    cancelAnimationFrame(animId);
+    animId=null;
+  }
+  marker.style.left="10%";
+  marker.style.top="20%";
+  marker.style.transform="translate(-22px,-22px)";
+}
+
+function setMarkerMode(m){
+  if(m==="hp"){
+    speed=0.0025;
+    startMarker();
+  } else if(m==="hybrid"){
+    speed=0.0040;
+    startMarker();
+  } else {
+    stopMarker();
+  }
+}
+
+/* --------------------------------------------- */
+/* GERAR SENHAS */
+/* --------------------------------------------- */
+
+function genNormal(len){
+  const chars="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%&*()_-+=";
+  let s="";
+  for(let i=0;i<len;i++) s+=chars[randInt(0,chars.length-1)];
+  return s;
+}
+
+function genHP(){
+  const patterns=[
+    ()=>`${rand(hp_names)}-${rand(hp_verbs)}-do-${rand(hp_places)}-${randInt(1,999)}`,
+    ()=>`${rand(hp_names)}_${rand(hp_objects)}_${rand(hp_verbs)}${randInt(1,99)}`,
+    ()=>`${rand(hp_verbs)}-na-${rand(hp_objects)}-${rand(hp_names)}${randInt(10,999)}`,
+    ()=>`${rand(hp_names)}-e-${rand(hp_objects)}-dos-${rand(hp_places)}`
+  ];
+  return rand(patterns)();
+}
+
+function genHybrid(len){
+  const base=genHP();
+  let extra="";
+  const need=Math.max(0,len-base.length);
+  const chars="0123456789!@#";
+  for(let i=0;i<need;i++) extra+=chars[randInt(0,chars.length-1)];
+  return Math.random()>0.5?base+extra:extra+base;
+}
+
+function generate(){
+  const qty=Number(quantity.value)||1;
+  const len=Number(lengthInput.value)||12;
+  const out=[];
+
+  for(let i=0;i<qty;i++){
+    if(mode==="normal") out.push(genNormal(len));
+    else if(mode==="hp") out.push(genHP());
+    else out.push(genHybrid(len));
+  }
+
+  result.innerText=out.join("\n\n");
+
+  /* EFEITO LUMOS (mágica forte) */
+  result.classList.remove("lumos");
+  void result.offsetWidth;
+  result.classList.add("lumos");
+}
+
+generateBtn.addEventListener("click",generate);
+
+/* COPIAR */
+copyBtn.addEventListener("click",()=>{
+  const txt=result.innerText.trim();
+  if(!txt) return alert("Nada para copiar.");
+  navigator.clipboard.writeText(txt).then(()=>alert("Copiado!"));
+});
+
+/* EMBARALHAR HP */
+document.getElementById("randomizeWords").addEventListener("click",()=>{
+  hp_names.sort(()=>Math.random()-0.5);
+  hp_objects.sort(()=>Math.random()-0.5);
+  hp_verbs.sort(()=>Math.random()-0.5);
+  hp_places.sort(()=>Math.random()-0.5);
+  alert("Palavras HP atualizadas!");
+});
+
+/* --------------------------------------------- */
+/* SOM — HEDWIG THEME */
+/* --------------------------------------------- */
+
+const audio = document.getElementById("bgm");
+const soundBtn = document.getElementById("soundBtn");
+
+audio.volume = 0.45; /* volume moderado */
+
+soundBtn.addEventListener("click",()=>{
+  if(audio.muted){
+    audio.muted=false;
+    soundBtn.textContent="🔊";
+  } else {
+    audio.muted=true;
+    soundBtn.textContent="🔇";
+  }
+});
+
+/* Automático com desbloqueio inicial em mobile */
+document.addEventListener("click",()=>{
+  if(audio.paused){
+    audio.play().catch(e=>{});
+  }
+},{once:true});
+
+/* --------------------------------------------- */
+
+</script>
+
+</body>
+</html>
